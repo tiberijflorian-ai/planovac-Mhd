@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Transitous chce poznat, která appka se ptá: posílá se jen adresa appky, nikdy kam jedeš. -->
+<meta name="referrer" content="no-referrer-when-downgrade">
+<meta name="theme-color" content="#1f3fd6">
+<title>Plánovač MHD</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#14171f;--mut:#4d5464;--line:#c9cedb;--soft:#e9ecf5;--blue:#1f3fd6;--top:#14171f;--topink:#fff;--bad:#b93a08;--link:#1f3fd6}
+@media(prefers-color-scheme:dark){:root{--bg:#10131b;--ink:#f1f3f9;--mut:#b3bacb;--line:#3a4256;--soft:#1f2534;--top:#f1f3f9;--topink:#14171f;--link:#a9b8ff}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:520px;margin:auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+h1,h2,p{margin:0}
+h1{font-size:32px;line-height:1.1;font-weight:800}
+h2{font-size:17px;font-weight:800}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid #f5a300;outline-offset:2px}
+header{background:var(--blue);color:#fff;padding:max(18px,env(safe-area-inset-top)) 20px 20px;position:relative;overflow:hidden}
+header.home{height:218px}
+header.home svg{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
+header.bad{background:var(--bad)}
+header p{font-size:16px;margin-top:6px}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600}
+.big{font-size:60px;line-height:1;font-weight:800;margin-top:2px}
+main{flex:1;padding:18px 20px 24px;display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:8px;align-items:center}
+.city button{flex:1;height:44px;border-radius:8px;background:var(--soft);font-size:15px;font-weight:600}
+.city [aria-pressed=true]{background:var(--top);color:var(--topink)}
+.mut{color:var(--mut);font-size:14px}
+.box{border:2px solid var(--ink);border-radius:12px;position:relative}
+.f{padding:9px 60px 7px 14px}
+.f+.f{border-top:1px solid var(--line)}
+.f label{display:block;font-size:13px;color:var(--mut)}
+.f input{width:100%;border:0;background:transparent;height:32px;padding:0;font-size:19px;font-weight:600;outline-offset:4px}
+.f input::placeholder{color:var(--mut);font-weight:400}
+.side{position:absolute;right:8px;width:44px;height:44px;border-radius:8px;display:grid;place-items:center;background:var(--soft)}
+.sug{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sug button{width:100%;text-align:left;padding:10px 14px;min-height:48px;border-bottom:1px solid var(--line)}
+.sug li:last-child button{border-bottom:0}
+.sug b{display:block;font-weight:600}
+.btn{display:flex;align-items:center;justify-content:center;min-height:54px;border-radius:12px;font-weight:800;font-size:18px;width:100%;padding:8px 14px;text-align:center}
+.pri{background:var(--blue);color:#fff}.out{border:2px solid var(--ink)}.inv{background:var(--topink);color:var(--top)}
+.btn:disabled{opacity:.55}
+.time{justify-content:space-between}
+.time input{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.card{border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;width:100%;text-align:left}
+.card.top{background:var(--top);color:var(--topink);border-color:var(--top)}
+.card.top .mut{color:inherit;opacity:.85}
+.between{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.t{font-size:30px;line-height:1;font-weight:800}.top .t{font-size:46px}
+.r{text-align:right;font-size:15px}
+.legs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ln{border-radius:6px;padding:5px 11px 3px;font-weight:800;font-size:18px;line-height:1.2;white-space:nowrap;border:1px solid #ffffff55}
+.info{background:var(--soft);border-radius:14px;padding:14px 16px;font-size:15px}
+.warn{background:#ffe3d6;color:#5a1b02;border-radius:14px;padding:12px 16px;font-size:15px}
+.save{display:flex;gap:8px}
+.save .go{flex:1;text-align:left;background:var(--soft);border-radius:12px;padding:12px 14px;min-height:52px;font-weight:600}
+.save .del{width:48px;border-radius:12px;background:var(--soft);font-size:20px}
+.leg{display:grid;grid-template-columns:52px 1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.leg .ln{text-align:center;padding-inline:4px}
+.leg ul{list-style:none;margin:6px 0 0;padding:0;grid-column:2/4}
+.leg li>:last-child:not(:first-child){flex:none}.leg li{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.past{color:var(--mut)}.now{font-weight:800}
+.late{color:#c2410c;font-weight:800}
+@media(prefers-color-scheme:dark){.late{color:#ff9d73}}
+.top .late{color:#ff9d73}
+@media(prefers-color-scheme:dark){.top .late{color:#b93a08}}
+.bar{height:16px;border-radius:5px;margin-top:4px}
+footer{padding:0 20px max(20px,env(safe-area-inset-bottom));font-size:13px;color:var(--mut)}
+a{color:var(--link)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+'use strict';
+/* Plánovač MHD, licence MIT. Data: Transitous (transitous.org/sources), OpenStreetMap. */
+const API='https://api.transitous.org/api/';
+const ZDROJ='https://github.com/tiberijflorian-ai/planovac-Mhd'; // kód a kontakt
+const KROK=60e3, HLEDEJ=180e3;     // spoje kontrolovat po 1 min, jinou trasu hledat po 3 min
+const PRAH=3*60e3;                 // jinou trasu nabídnout, až když ušetří aspoň 3 min
+const MESTA=[
+ {n:'Praha',la:50.0835,lo:14.4341,ex:['Malostranské náměstí','Náměstí Míru']},
+ {n:'Brno',la:49.1951,lo:16.6068,ex:['Hlavní nádraží','Mendlovo náměstí']},
+ {n:'Olomouc',la:49.5940,lo:17.2510,ex:['Hlavní nádraží','Náměstí Hrdinů']},
+ {n:'Liberec',la:50.7671,lo:15.0562,ex:['Fügnerova','Lidové sady']}];
+
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ms=t=>Date.parse(t);
+const hm=t=>new Date(t).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Prague'});
+const mins=d=>Math.max(0,Math.round(d/60e3));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('mhd.'+k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem('mhd.'+k,JSON.stringify(v))}catch{}};
+
+const S={city:load('city',0),from:null,to:null,time:'',saved:load('saved',[]),its:null,err:'',busy:false};
+let W=load('watch',null);           // hlídaná cesta
+let timer=0, lock=null, audio=null, seq=0;
+
+async function api(path,q){
+  const c=new AbortController(), t=setTimeout(()=>c.abort(),20e3);
+  try{
+    const r=await fetch(API+path+'?'+new URLSearchParams(q),{signal:c.signal});
+    if(!r.ok) throw Error('HTTP '+r.status);
+    return await r.json();
+  }finally{clearTimeout(t)}
+}
+
+/* ---------- místa ---------- */
+const km=(a,b,c,d)=>Math.hypot((a-c)*111.2,(b-d)*111.2*Math.cos(a*Math.PI/180));
+const bare=n=>n.replace(new RegExp('^'+MESTA[S.city].n+'\\s*,\\s*'),'');
+async function geocode(text){
+  const m=MESTA[S.city];
+  const d=await api('v1/geocode',{text,language:'cs',place:m.la+','+m.lo,placeBias:5});
+  const out=[];
+  for(const x of d){
+    if(km(m.la,m.lo,x.lat,x.lon)>45) continue;
+    const name=bare(x.name), area=(x.areas||[]).find(a=>a.default)?.name||'';
+    if(out.some(o=>o.name.toLowerCase()===name.toLowerCase()&&km(o.lat,o.lon,x.lat,x.lon)<.4)) continue;
+    out.push({name,lat:x.lat,lon:x.lon,id:x.type==='STOP'?x.id:'',sub:(x.type==='STOP'?'zastávka':x.type==='ADDRESS'?'adresa':'místo')+(area?', '+area:'')});
+  }
+  return out.slice(0,6);
+}
+const pp=p=>p.id||p.lat+','+p.lon;
+
+/* ---------- trasy ---------- */
+async function plan(from,to,when){
+  const d=await api('v5/plan',{fromPlace:pp(from),toPlace:pp(to),time:new Date(when).toISOString(),numItineraries:4,language:'cs',detailedTransfers:false});
+  const its=(d.itineraries||[]).filter(i=>i.legs.some(l=>l.tripId)&&!i.legs.some(l=>l.cancelled)).map(i=>({legs:i.legs.map(l=>slim(l,from,to))}));
+  its.forEach(settle);
+  return its.sort((a,b)=>a.end-b.end||b.start-a.start).slice(0,5);
+}
+const place=(p,from,to)=>({name:p.name==='START'?from.name:p.name==='END'?to.name:bare(p.name),id:p.stopId||'',lat:p.lat,lon:p.lon,
+  arr:ms(p.arrival||p.departure),dep:ms(p.departure||p.arrival),sarr:ms(p.scheduledArrival||p.scheduledDeparture),sdep:ms(p.scheduledDeparture||p.scheduledArrival),track:p.track||''});
+function slim(l,from,to){
+  return {mode:l.mode,trip:l.tripId||'',line:l.displayName||l.routeShortName||'',head:l.headsign||'',col:l.routeColor||'',rt:!!l.realTime,cancelled:!!l.cancelled,
+    dur:l.duration*1000,from:place(l.from,from,to),to:place(l.to,from,to),mid:(l.intermediateStops||[]).map(p=>place(p,from,to)),
+    alerts:(l.alerts||[]).map(a=>a.headerText).filter(Boolean)};
+}
+/* přepočítá pěší úseky a najde přestup, který nevychází */
+function settle(it){
+  it.broken=-1;
+  let t=null;
+  it.legs.forEach((l,i)=>{
+    if(l.trip){
+      l.start=l.from.dep; l.end=l.to.arr;
+      if((l.cancelled||(t!==null&&l.start<t))&&it.broken<0) it.broken=i;
+      t=l.end;
+    }else{
+      const nx=it.legs[i+1];
+      l.start=t??(nx?nx.from.dep-l.dur:l.from.dep); l.end=l.start+l.dur; t=l.end;
+    }
+  });
+  it.start=it.legs[0].start; it.end=it.legs.at(-1).end;
+  it.transfers=it.legs.filter(l=>l.trip).length-1;
+  return it;
+}
+const late=l=>Math.round((l.from.dep-l.from.sdep)/60e3);
+const lateEnd=l=>Math.round((l.to.arr-l.to.sarr)/60e3);
+
+async function search(){
+  if(!S.from||!S.to){S.err='Vyber odkud i kam ze seznamu.';return home()}
+  S.busy=true;S.err='';home();
+  let when=Date.now();
+  if(S.time){const [h,m]=S.time.split(':');const d=new Date();d.setHours(+h,+m,0,0);if(d<when-60e3)d.setDate(d.getDate()+1);when=+d}
+  S.when=when;
+  try{S.its=await plan(S.from,S.to,when);S.busy=false;results()}
+  catch(e){S.busy=false;S.err=navigator.onLine?'Server s jízdními řády teď neodpovídá. Zkus to za chvíli.':'Nejsi připojený k internetu.';home()}
+}
+
+/* ---------- vzhled ---------- */
+const badge=l=>{
+  let c=/^[0-9a-f]{6}$/i.test(l.col)?l.col:'1f3fd6';
+  const [r,g,b]=[0,2,4].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  const dark=.2126*r+.7152*g+.0722*b>.25;
+  return `<span class="ln" style="background:#${c};color:${dark?'#14171f':'#fff'}">${esc(l.line)}</span>`};
+const zast=n=>n+(n===1?' zastávka':n<5?' zastávky':' zastávek');
+const legsRow=it=>`<span class="legs">${it.legs.map(l=>l.trip?badge(l):mins(l.dur)>=2?`<span>pěšky ${mins(l.dur)} min</span>`:'').join('')}</span>`;
+const lateTxt=(l,n=late(l))=>!l.rt?'<span class="mut">podle jízdního řádu</span>':n>0?`<span class="late">zpoždění ${n} min</span>`:n<0?`<span>jede o ${-n} min dřív</span>`:'<span>jede včas</span>';
+const back=t=>`<button class="back" data-a="back"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${t}</button>`;
+const foot=`<footer>Spojení počítá <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous, zdroje dat</a>. Mapová data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">přispěvatelé OpenStreetMap</a>. Soukromý projekt zdarma, není od dopravního podniku.${ZDROJ?` <a href="${ZDROJ}">Kód a kontakt</a>.`:''}</footer>`;
+const tram=`<svg aria-hidden="true" width="520" height="150" viewBox="-65 10 520 150"><path d="M-65 160V80h40v20H0v-8h34V66h30v26h22V52l16-20 16 20v40h30V74h44v18h26V58h34v34h30V40l12-18 12 18v52h32V72h38v20h50V76h64v84z" fill="#3856e4"/><path d="M-65 24h520" stroke="#a9b8ff" stroke-width="1.5"/><path d="M196 50l22-13-22-12" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><rect x="182" y="49" width="40" height="7" rx="2" fill="#dfe5ff"/><path d="M58 56h262c18 0 28 14 32 34l6 30c1 8-3 14-11 14H58c-8 0-12-5-12-12V68c0-8 4-12 12-12z" fill="#d0202e"/><path d="M46 104h309l3 16c1 8-3 14-11 14H58c-8 0-12-5-12-12z" fill="#f6efe6"/><path d="M46 122c0 7 4 12 12 12h289c8 0 12-6 11-14l-1-4H46z" fill="#d9cfc2"/><g fill="#16224f"><rect x="60" y="66" width="44" height="30" rx="4"/><rect x="146" y="66" width="44" height="30" rx="4"/><rect x="196" y="66" width="44" height="30" rx="4"/><path d="M300 66h18c11 0 18 9 22 30h-40z"/><rect x="110" y="66" width="30" height="62" rx="3"/><rect x="250" y="66" width="40" height="62" rx="3"/></g><path d="M125 66v62M270 66v62" stroke="#d0202e" stroke-width="3"/><g fill="#14171f"><circle cx="84" cy="138" r="9"/><circle cx="112" cy="138" r="9"/><circle cx="286" cy="138" r="9"/><circle cx="314" cy="138" r="9"/></g><path d="M-65 147h520v13h-520z" fill="#142c9c"/><path d="M-65 148h520" stroke="#dfe5ff" stroke-width="2.5"/></svg>`;
+
+function home(){
+  S.view='home';
+  const m=MESTA[S.city];
+  app.innerHTML=`<header class="home"><h1>Kam jedeš?</h1>${tram}</header><main>
+  <div class="row city">${MESTA.map((c,i)=>`<button data-a="city" data-i="${i}" aria-pressed="${i===S.city}">${c.n}</button>`).join('')}</div>
+  ${S.city?`<p class="mut">${m.n}: hledá podle jízdních řádů, živá zpoždění tu zatím nejsou.</p>`:''}
+  <div class="box">
+   <div class="f"><label for="from">Odkud</label><input id="from" autocomplete="off" enterkeyhint="search" placeholder="např. ${m.ex[0]}" value="${esc(S.from?.name)}"></div>
+   <button class="side" style="top:10px" data-a="gps" aria-label="Použít moji polohu"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+   <ul class="sug" id="s-from" hidden></ul>
+   <div class="f" style="position:relative"><label for="to">Kam</label><input id="to" autocomplete="off" enterkeyhint="search" placeholder="např. ${m.ex[1]}" value="${esc(S.to?.name)}">
+   <button class="side" style="top:10px" data-a="swap" aria-label="Prohodit odkud a kam"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/></svg></button></div>
+   <ul class="sug" id="s-to" hidden></ul>
+  </div>
+  <div class="row time"><label for="time">Odjezd <span class="mut">(prázdné = teď)</span></label><input type="time" id="time" value="${esc(S.time)}"></div>
+  ${S.err?`<p class="warn" role="alert">${esc(S.err)}</p>`:''}
+  <button class="btn pri" data-a="search" ${S.busy?'disabled':''}>${S.busy?'Hledám…':'Najít nejrychlejší trasu'}</button>
+  ${S.saved.length?`<h2>Uložené cesty</h2>${S.saved.map((r,i)=>`<div class="save"><button class="go" data-a="go" data-i="${i}">${esc(r.from.name)} → ${esc(r.to.name)}</button><button class="del" data-a="del" data-i="${i}" aria-label="Smazat uloženou cestu">×</button></div>`).join('')}`:''}
+  </main>${foot}`;
+}
+const isSaved=()=>S.saved.findIndex(r=>r.from.name===S.from.name&&r.to.name===S.to.name&&r.city===S.city);
+
+function results(){
+  S.view='results';
+  const n=Date.now();
+  const it=(x,i)=>{
+    const f=x.legs.find(l=>l.trip), d=mins(x.start-n), a=[...new Set(x.legs.flatMap(l=>l.alerts))];
+    return `<section class="card ${i?'':'top'}">
+     <div class="between"><div>${i?'':'<div>Nejdřív v cíli</div>'}<div class="t" ${i?'':'style="margin-top:6px"'}>${hm(x.end)}</div></div>
+     <div class="r">${d<60?`vyraz ${d<1?'hned':`za ${d} min`}`:`vyraz v ${hm(x.start)}`}<br>${mins(x.end-x.start)} min, ${x.transfers?x.transfers+(x.transfers>1?' přestupy':' přestup'):'bez přestupu'}</div></div>
+     ${legsRow(x)}
+     <div style="font-size:15px">${esc(f.from.name)} v ${hm(f.from.dep)}, ${lateTxt(f)}</div>
+     ${a.map(t=>`<div style="font-size:15px" class="late">${esc(t)}</div>`).join('')}
+     <button class="btn ${i?'out':'inv'}" data-a="watch" data-i="${i}">Jet a hlídat</button></section>`};
+  app.innerHTML=`<header>${back('Zpět')}<h1 style="font-size:26px">${esc(S.to.name)}</h1><p>odkud: ${esc(S.from.name)}</p></header><main>
+  ${S.its.length?S.its.map(it).join(''):'<p class="info">Žádné spojení jsem nenašel. Zkus jiný čas nebo jinou zastávku poblíž.</p>'}
+  <button class="btn out" data-a="save">${isSaved()<0?'Uložit tuhle cestu':'Cesta je uložená'}</button></main>${foot}`;
+  scrollTo(0,0);
+}
+
+/* ---------- hlídání ---------- */
+/* kde podle času jsem: před odjezdem / ve voze / na přestupu */
+function where(it,n){
+  const i=it.legs.findIndex(l=>l.end>n);
+  if(i<0) return {s:'end'};
+  const l=it.legs[i];
+  if(l.trip&&l.start<=n){
+    const stops=[...l.mid,l.to];
+    return {s:'ride',i,next:stops.find(p=>p.arr>=n+30e3)||l.to};
+  }
+  const prev=it.legs.slice(0,i).findLast(x=>x.trip);
+  return prev?{s:'change',i,prev:prev.to}:{s:'before',i};
+}
+async function refresh(it,n){
+  let bad=0;
+  await Promise.all(it.legs.filter(l=>l.trip&&l.end>n-120e3).map(async l=>{
+    try{
+      const t=(await api('v5/trip',{tripId:l.trip,language:'cs'})).legs[0];
+      const all=[t.from,...(t.intermediateStops||[]),t.to].map(p=>place(p,{},{}));
+      for(const p of [l.from,...l.mid,l.to]){
+        const f=all.find(q=>q.id===p.id&&(q.sarr===p.sarr||q.sdep===p.sdep));
+        if(f){p.arr=f.arr;p.dep=f.dep}
+      }
+      l.rt=!!t.realTime;l.cancelled=!!t.cancelled;l.alerts=(t.alerts||[]).map(a=>a.headerText).filter(Boolean);
+    }catch{bad++}
+  }));
+  settle(it);
+  return !bad;
+}
+const tripsOf=it=>it.legs.filter(l=>l.trip).map(l=>l.trip).join();
+/* spojí už ujetou část cesty s novou trasou */
+function join(it,w,alt){
+  if(w.s!=='ride') return alt;
+  const c=it.legs[w.i], k=c.mid.findIndex(p=>p===w.next), before=k<0?c.mid:c.mid.slice(0,k), f=alt.legs[0];
+  const legs=f.trip===c.trip&&f.trip
+    ?[{...f,from:c.from,mid:[...before,w.next,...f.mid]},...alt.legs.slice(1)]
+    :[{...c,to:w.next,mid:before},...alt.legs];
+  return settle({legs});
+}
+async function tick(force){
+  if(!W) return;
+  const my=++seq, n=Date.now();
+  const w0=where(W.it,n);
+  if(w0.s==='end'&&n>W.it.end+60e3) return finish();
+  const ok=await refresh(W.it,n);
+  if(my!==seq||!W) return;
+  W.ok=ok;if(ok)W.seen=Date.now();
+  const w=where(W.it,n), it=W.it, broken=it.broken>=0&&it.broken>=(w.i??0);
+  const old=W.alt&&W.alt.exp<n;      // nabídka propadla, zastávka už je za námi
+  if(old) W.alt=null;
+  const need=force||old||n-W.planned>=HLEDEJ||broken||it.end-W.planEnd>=PRAH;
+  if(w.s!=='end'&&need&&n-W.planned>=KROK-5e3){
+    W.planned=n;W.planEnd=it.end;
+    try{
+      const o=w.s==='before'?W.from:w.s==='ride'?w.next:w.prev;
+      const t=w.s==='ride'?w.next.arr:w.s==='before'?Math.max(n,W.when):n;
+      const alt=(await plan(o,W.to,t))[0];
+      if(my!==seq||!W) return;
+      if(alt){
+        const joined=join(it,w,alt), save=it.end-joined.end;
+        if(tripsOf(joined)!==tripsOf(it)&&(broken||save>=Math.max(PRAH,W.gap+PRAH))) W.alt={it:joined,save,exp:w.s==='ride'?w.next.arr:alt.legs.find(l=>l.trip).start,w:w.s,stop:w.next?.name||'',next:alt.legs.find(l=>l.trip),same:alt.legs[0].trip===it.legs[w.i].trip,why:why(it,broken)};
+        else W.alt=null;
+      }
+    }catch{}
+  }
+  store('watch',W);
+  if(W.alt){ if(W.rang!==tripsOf(W.alt.it)){W.rang=tripsOf(W.alt.it);ring()} alertView() } else watchView();
+}
+function why(it,broken){
+  if(broken){const l=it.legs[it.broken];return l.cancelled?`Spoj ${l.line} je zrušený.`:`Přestup na ${l.line} (${l.from.name}) nestihneš.`}
+  const l=it.legs.filter(l=>l.trip&&l.end>Date.now()).sort((a,b)=>lateEnd(b)-lateEnd(a))[0];
+  const a=l?.alerts[0];
+  return (l&&lateEnd(l)>0?`Linka ${l.line} má zpoždění ${lateEnd(l)} min.`:'Našel jsem rychlejší trasu.')+(a?' '+a+'.':'');
+}
+const headline=a=>a.w==='ride'?(a.same?`Zůstaň sedět, změna až dál: ${a.next.to.name}`:`Vystup: ${a.stop}`):`Jeď radši linkou ${a.next.line}`;
+
+function start(it,best){
+  W={it:structuredClone(it),from:S.from,to:S.to,when:S.when,city:S.city,gap:Math.max(0,it.end-best.end),planned:Date.now(),planEnd:it.end,seen:Date.now(),ok:true,alt:null};
+  store('watch',W);
+  try{audio=audio||new (window.AudioContext||webkitAudioContext)();audio.resume()}catch{}
+  if('Notification' in window&&Notification.permission==='default') try{Notification.requestPermission()}catch{}
+  run();watchView();scrollTo(0,0);
+}
+function run(){clearInterval(timer);timer=setInterval(()=>tick(),KROK);wake()}
+async function wake(){try{if(W&&!document.hidden)lock=await navigator.wakeLock.request('screen')}catch{}}
+function stop(){W=null;seq++;clearInterval(timer);store('watch',null);try{lock?.release()}catch{}lock=null}
+function finish(){const to=W.to.name;stop();S.view='done';app.innerHTML=`<header><p>Cesta skončila</p><h1>${esc(to)}</h1></header><main><button class="btn pri" data-a="home">Nová cesta</button></main>${foot}`}
+function ring(){
+  try{navigator.vibrate?.([300,120,300,120,300])}catch{}
+  try{[0,.25,.5].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g).connect(audio.destination);o.start(audio.currentTime+d);o.stop(audio.currentTime+d+.15)})}catch{}
+  if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker)
+    navigator.serviceWorker.ready.then(r=>r.showNotification(headline(W.alt),{body:W.alt.why+' V cíli v '+hm(W.alt.it.end)+'.',icon:'icon.png',tag:'mhd'})).catch(()=>{});
+}
+function legList(it,n,open){
+  return it.legs.map((l,i)=>{
+    if(!l.trip) return mins(l.dur)<1?'':`<div class="leg"><span class="mut">pěšky</span><span>${mins(l.dur)} min, ${esc(l.to.name)}</span><span>${hm(l.end)}</span></div>`;
+    const on=l.start<=n&&l.end>n, st=[l.from,...l.mid,l.to], cur=on?st.findLastIndex(p=>p.dep<=n):-1;
+    return `<div class="leg">${badge(l)}<span><b>${esc(l.from.name)}</b><br><span class="mut">směr ${esc(l.head)}${l.from.track&&l.mode!=='SUBWAY'?', stanoviště '+esc(l.from.track):''}</span></span><b>${hm(l.from.dep)}</b>
+    <ul>${open&&on?st.slice(1).map((p,k)=>`<li class="${k+1<cur?'past':k+1===cur?'now':''}"><span>${k+1===st.length-1?'<b>Vystup: '+esc(p.name)+'</b>':esc(p.name)}</span><span>${hm(p.arr)}</span></li>`).join(''):`<li><span>Vystup: ${esc(l.to.name)}</span><span>${hm(l.to.arr)}</span></li>`}</ul>
+    <span style="grid-column:2/4;font-size:15px">${l.cancelled?'<span class="late">spoj je zrušený</span>':zast(l.mid.length+1)+', '+lateTxt(l,l.start<=n?lateEnd(l):late(l))}</span>
+    ${l.alerts.map(a=>`<span class="late" style="grid-column:2/4;font-size:15px">${esc(a)}</span>`).join('')}</div>`}).join('');
+}
+function watchView(){
+  S.view='watch';
+  const n=Date.now(), it=W.it, w=where(it,n), rt=it.legs.some(l=>l.rt), nx=it.legs.find((l,i)=>l.trip&&i>=(w.i??0));
+  const br=it.broken>=0&&it.broken>=(w.i??0);
+  const line=w.s==='ride'?`Další zastávka: ${esc(w.next.name)}`:nx?`${esc(nx.line)} jede v ${hm(nx.from.dep)}, ${esc(nx.from.name)}`:'Už jen dojít';
+  app.innerHTML=`<header>${back('Ukončit hlídání')}<p>V cíli budeš v</p><div class="big">${br?'?':hm(it.end)}</div><p>${line}</p></header><main>
+  ${W.ok?'':`<p class="warn" role="status">Teď se mi nedaří načíst živá data. Naposledy v ${hm(W.seen)}, zkouším to dál.</p>`}
+  ${br?`<p class="warn" role="alert">${esc(why(it,true))} Hledám jinou trasu.</p>`:''}
+  <div>${legList(it,n,true)}</div>
+  <div class="info"><b>Hlídám cestu</b><br>${rt?'Zpoždění a přestupy kontroluju každou minutu.':'Pro tuhle trasu nejsou živá data, jede se podle jízdního řádu.'} Nech appku otevřenou, se zamčeným mobilem hlídat neumí.<br><span class="mut">Naposledy ověřeno v ${hm(W.seen)}</span></div>
+  ${w.s==='ride'||w.s==='before'?'<button class="btn out" data-a="missed">Ujelo mi to</button>':''}
+  </main>${foot}`;
+}
+function alertView(){
+  S.view='alert';
+  const a=W.alt, n=Date.now(), x=a.it.end-n, y=W.it.end-n, br=W.it.broken>=0, max=Math.max(x,y,1), m=mins(a.save);
+  app.innerHTML=`<header class="bad" role="alert"><p style="margin-top:0;font-weight:600">${esc(a.why)}</p><h1 style="margin-top:8px">${esc(headline(a))}</h1><p>${br?`S novou trasou budeš v cíli v ${hm(a.it.end)}.`:`Budeš v cíli o ${m} min dřív.`}</p></header><main>
+  ${br?'':`<div><div class="between"><b>Nová trasa</b><b>${hm(a.it.end)}</b></div><div class="bar" style="width:${Math.max(4,x/max*100)}%;background:var(--blue)"></div>
+  <div class="between" style="margin-top:10px"><span>Původní trasa</span><span>${hm(W.it.end)}</span></div><div class="bar" style="width:${Math.max(4,y/max*100)}%;background:var(--line)"></div></div>`}
+  <div>${legList({legs:a.it.legs.filter(l=>l.end>n)},n,false)}</div>
+  <button class="btn pri" data-a="take">Jet novou trasou</button><button class="btn out" data-a="stay">Zůstat u původní</button></main>${foot}`;
+}
+
+/* ---------- ovládání ---------- */
+const act={
+  city(b){S.city=+b.dataset.i;store('city',S.city);S.from=S.to=null;S.err='';home()},
+  swap(){[S.from,S.to]=[S.to,S.from];home()},
+  search,
+  home(){home()},
+  back(){if(S.view==='results')home();else{stop();S.its?results():home()}},
+  go(b){const r=S.saved[+b.dataset.i];S.city=r.city;S.from=r.from;S.to=r.to;S.time='';search()},
+  del(b){S.saved.splice(+b.dataset.i,1);store('saved',S.saved);home()},
+  save(){const i=isSaved();i<0?S.saved.unshift({city:S.city,from:S.from,to:S.to}):S.saved.splice(i,1);store('saved',S.saved);const y=scrollY;results();scrollTo(0,y)},
+  watch(b){start(S.its[+b.dataset.i],S.its[0])},
+  take(){W.it=W.alt.it;W.alt=null;W.gap=0;W.rang='';W.planEnd=W.it.end;store('watch',W);watchView();scrollTo(0,0)},
+  stay(){W.gap=Math.max(0,W.alt.save);W.alt=null;store('watch',W);watchView()},
+  async missed(b){
+    b.disabled=true;b.textContent='Hledám další spoj…';
+    const n=Date.now(), w=where(W.it,n), my=++seq, from=w.s==='ride'?W.it.legs[w.i].from:W.from;
+    try{
+      const gone=W.it.legs.find((l,i)=>l.trip&&i>=w.i).trip;
+      const alt=(await plan(from,W.to,n)).find(x=>!x.legs.some(l=>l.trip===gone));
+      if(my!==seq||!W) return;
+      if(!alt) throw 0;
+      W.from=from;W.it=alt;W.gap=0;W.planned=n;W.planEnd=alt.end;store('watch',W);watchView();scrollTo(0,0);
+    }catch{if(W&&b.isConnected){b.disabled=false;b.textContent='Nepovedlo se, zkusit znovu'}}
+  },
+  gps(){
+    const i=$('#from');i.value='';i.placeholder='Zjišťuju polohu…';
+    const fail=()=>{S.err='Polohu se nepodařilo zjistit. Povol ji v prohlížeči, nebo napiš zastávku.';home()};
+    if(!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition(p=>{S.from={name:'Moje poloha',lat:+p.coords.latitude.toFixed(5),lon:+p.coords.longitude.toFixed(5),id:''};S.err='';if(S.view==='home')home()},fail,{enableHighAccuracy:true,timeout:12e3,maximumAge:30e3});
+  }
+};
+app.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(b&&!b.disabled) act[b.dataset.a](b);
+});
+let deb=0, gs=0;
+app.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='time'){S.time=e.target.value;return}
+  if(id!=='from'&&id!=='to') return;
+  S[id]=null;clearTimeout(deb);
+  const q=e.target.value.trim(), ul=$('#s-'+id), my=++gs;
+  if(q.length<3){ul.hidden=true;return}
+  deb=setTimeout(async()=>{
+    let list, msg='Nic jsem nenašel, zkus jiný název.';
+    try{list=await geocode(q)}catch{list=[];msg='Hledání se nepovedlo, zkontroluj připojení.'}
+    if(my!==gs||!ul.isConnected) return;
+    ul.innerHTML=list.length?list.map((p,i)=>`<li><button type="button" data-i="${i}"><b>${esc(p.name)}</b><span class="mut">${esc(p.sub)}</span></button></li>`).join(''):`<li class="mut" style="padding:12px 14px">${msg}</li>`;
+    ul.hidden=false;
+    ul.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S[id]=list[+b.dataset.i];S.err='';home();if(id==='from'&&!S.to)$('#to').focus()};
+  },350);
+});
+app.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||(e.target.id!=='from'&&e.target.id!=='to')) return;
+  const f=$('#s-'+e.target.id+':not([hidden]) button');f?f.click():S.from&&S.to&&search();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&W){wake();tick()}});
+if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+if(W&&W.it.end>Date.now()){S.city=W.city;S.from=W.from;S.to=W.to;watchView();run();tick()}else{W=null;home()}
+}
+</script>
+</body>
+</html>
