@@ -54,6 +54,7 @@ main{flex:1;padding:18px 20px 24px;display:flex;flex-direction:column;gap:16px}
 .time input{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
 .card{border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;width:100%;text-align:left}
 .card.top{background:var(--top);color:var(--topink);border-color:var(--top)}
+.it{padding:0;gap:0}.it>:not(.sum){margin:0 14px 14px}.it>.btn{width:auto}.sum{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;padding:12px 14px;min-height:64px}.od{font-size:20px;line-height:1.2;white-space:nowrap}.chips{display:flex;flex-wrap:wrap;gap:6px}.sum .ln{font-size:15px;padding:3px 9px 1px}#list{display:flex;flex-direction:column;gap:10px}#more{display:flex;flex-direction:column;gap:10px}
 .card.top .mut{color:inherit;opacity:.85}
 .between{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .t{font-size:30px;line-height:1;font-weight:800}.top .t{font-size:46px}
@@ -109,7 +110,7 @@ a{color:var(--link)}
 /* Plánovač MHD, licence MIT. Data: Transitous (transitous.org/sources), OpenStreetMap. */
 const API='https://api.transitous.org/api/';
 const ZDROJ='https://github.com/tiberijflorian-ai/planovac-Mhd'; // kód a kontakt
-const VERZE='4';                    // při každé úpravě zvýšit, mobily se pak samy obnoví
+const VERZE='5';                    // při každé úpravě zvýšit, mobily se pak samy obnoví
 const KROK=60e3, HLEDEJ=180e3;     // spoje kontrolovat po 1 min, jinou trasu hledat po 3 min
 const PRAH=3*60e3;                 // jinou trasu nabídnout, až když ušetří aspoň 3 min
 const MESTA=[
@@ -160,12 +161,17 @@ async function geocode(text){
 const pp=p=>p.id||p.lat+','+p.lon;
 
 /* ---------- trasy ---------- */
-async function plan(from,to,when){
-  const d=await api('v5/plan',{fromPlace:pp(from),toPlace:pp(to),time:new Date(when).toISOString(),numItineraries:4,language:'cs',detailedTransfers:true});
+async function page(from,to,q){
+  const d=await api('v5/plan',{fromPlace:pp(from),toPlace:pp(to),language:'cs',detailedTransfers:true,...q});
   const its=(d.itineraries||[]).filter(i=>i.legs.some(l=>l.tripId)&&!i.legs.some(l=>l.cancelled)).map(i=>({legs:i.legs.map(l=>slim(l,from,to))}));
   its.forEach(settle);
-  return its.sort((a,b)=>a.end-b.end||b.start-a.start).slice(0,5);
+  return {its,next:d.nextPageCursor||''};
 }
+const fastest=its=>its.sort((a,b)=>a.end-b.end||b.start-a.start);
+const plan=async(from,to,when)=>fastest((await page(from,to,{time:new Date(when).toISOString(),numItineraries:4})).its).slice(0,5);
+const byStart=its=>its.sort((a,b)=>a.start-b.start||a.end-b.end);
+/* půlnoc po daném čase, i přes změnu času */
+const midnight=t=>{const d=new Date(t);d.setHours(24,0,0,0);return +d};
 const place=(p,from,to)=>({name:p.name==='START'?from.name:p.name==='END'?to.name:bare(p.name),id:p.stopId||'',lat:p.lat,lon:p.lon,
   arr:ms(p.arrival||p.departure),dep:ms(p.departure||p.arrival),sarr:ms(p.scheduledArrival||p.scheduledDeparture),sdep:ms(p.scheduledDeparture||p.scheduledArrival),track:p.track||''});
 function slim(l,from,to){
@@ -200,7 +206,11 @@ async function search(){
   let when=Date.now();
   if(S.time){const [h,m]=S.time.split(':');const d=new Date();d.setHours(+h,+m,0,0);if(d<when-60e3)d.setDate(d.getDate()+1);when=+d}
   S.when=when;
-  try{S.its=await plan(S.from,S.to,when);S.busy=false;results()}
+  try{
+    const p=await page(S.from,S.to,{time:new Date(when).toISOString(),numItineraries:6});
+    const [best,...rest]=fastest(p.its);
+    S.its=best?[best,...byStart(rest)]:[];S.next=p.next;S.hold=[];S.day=Math.max(midnight(when),best?midnight(best.start):0);S.more=S.next?'':'end';S.open=new Set();S.busy=false;results();
+  }
   catch(e){S.busy=false;S.err=navigator.onLine?'Server s jízdními řády teď neodpovídá. Zkus to za chvíli.':'Nejsi připojený k internetu.';home()}
 }
 
@@ -375,20 +385,68 @@ function home(){
 const isSaved=()=>S.saved.findIndex(r=>r.from.name===S.from.name&&r.to.name===S.to.name&&r.city===S.city);
 
 const redraw=()=>S.view==='results'?results(true):S.view==='alert'?alertView():watchView();
+const cesta=x=>`${mins(x.end-x.start)} min, ${x.transfers?x.transfers+(x.transfers>1?x.transfers>4?' přestupů':' přestupy':' přestup'):'bez přestupu'}`;
+/* první karta je nejrychlejší a celá, ostatní spoje jsou řádky, které jde rozbalit */
+function card(x,i){
+  const d=mins(x.start-Date.now()), kdy=d<60?`vyraz ${d<1?'hned':`za ${d} min`}`:`vyraz ${den(x.start)}v ${hm(x.start)}`;
+  if(!i) return `<section class="card top"><div class="between"><div><div>Nejdřív v cíli</div><div class="t" style="margin-top:6px">${hm(x.end)}</div></div><div class="r">${kdy}<br>${cesta(x)}</div></div>
+     ${steps(x,'k0')}<button class="btn inv" data-a="watch" data-i="0">Jet a hlídat</button></section>`;
+  const on=S.open.has(i), late1=x.legs.find(l=>l.trip), z=late1.rt?late(late1):0;
+  return `<section class="card it" id="c${i}"><button class="sum" data-a="open" data-i="${i}" aria-expanded="${on}"><span class="between"><b class="od">${hm(x.start)} – ${hm(x.end)}</b><span class="r">${cesta(x)}</span></span>
+     <span class="between"><span class="chips">${x.legs.filter(l=>l.trip).map(badge).join('')}</span><span class="r">${z>0?`<span class="late">zpoždění ${z} min</span>`:den(x.start)||(d<60?kdy:'')}</span></span></button>
+     ${on?steps(x,'k'+i)+`<button class="btn out" data-a="watch" data-i="${i}">Jet a hlídat</button>`:''}</section>`;
+}
+let eye=null;
+function moreHtml(){
+  if(S.more==='load') return '<p class="mut" role="status">Načítám další spoje…</p>';
+  if(S.more==='err') return '<p class="warn">Další spoje se nepodařilo načíst.</p><button class="btn out" data-a="more">Zkusit znovu</button>';
+  if(S.more==='end') return `<p class="mut">Víc spojů pro tento den není.</p>${S.next||S.hold.length?'<button class="btn out" data-a="tomorrow">Ukázat i další den</button>':''}`;
+  return '<button class="btn out" data-a="more">Další spoje</button>';
+}
+const paintMore=()=>{const e=$('#more');if(e)e.innerHTML=moreHtml()};
+/* přidá spoje na konec, dokud nezačne další den */
+function add(list){
+  const have=new Set(S.its.map(x=>x.start+tripsOf(x))), box=$('#list');
+  let n=0;
+  for(const x of byStart(list)){
+    if(x.start>=S.day){S.hold.push(x);continue}
+    if(have.has(x.start+tripsOf(x))) continue;
+    S.its.push(x);n++;
+    if(box) box.insertAdjacentHTML('beforeend',card(x,S.its.length-1));
+  }
+  return n;
+}
+async function more(){
+  if(S.more==='load'||S.more==='end'||!S.next) return;
+  const its=S.its;S.more='load';paintMore();
+  try{
+    let n=0;
+    for(let k=0;k<3&&!n&&S.next&&!S.hold.length;k++){      // prázdná stránka = noční díra, zkusit další
+      const p=await page(S.from,S.to,{pageCursor:S.next,numItineraries:25});
+      if(its!==S.its) return;
+      S.next=p.next===S.next?'':p.next;n+=S.view==='results'?add(p.its):0;
+      if(S.view!=='results'){S.more='';return}
+    }
+    S.more=S.hold.length||!S.next?'end':'';
+  }catch{if(its!==S.its) return;S.more='err'}
+  paintMore();watchEnd();
+}
+/* když doroluješ na konec, další se načtou samy */
+function watchEnd(){
+  eye?.disconnect();
+  const e=$('#more');if(!e||S.more||!('IntersectionObserver' in window)) return;
+  eye=new IntersectionObserver(x=>{if(x.some(y=>y.isIntersecting)&&scrollY>0){eye.disconnect();more()}});
+  eye.observe(e);
+}
 function results(keep){
   S.view='results';
-  const n=Date.now();
-  const it=(x,i)=>{
-    const d=mins(x.start-n);
-    return `<section class="card ${i?'':'top'}">
-     <div class="between"><div>${i?'':'<div>Nejdřív v cíli</div>'}<div class="t" ${i?'':'style="margin-top:6px"'}>${hm(x.end)}</div></div>
-     <div class="r">${d<60?`vyraz ${d<1?'hned':`za ${d} min`}`:`vyraz ${den(x.start)}v ${hm(x.start)}`}<br>${mins(x.end-x.start)} min, ${x.transfers?x.transfers+(x.transfers>1?' přestupy':' přestup'):'bez přestupu'}</div></div>
-     ${steps(x,'k'+i)}
-     <button class="btn ${i?'out':'inv'}" data-a="watch" data-i="${i}">Jet a hlídat</button></section>`};
+  const day=S.its.length>1?`<h2>Všechny spoje${den(S.its[0].start)?' zítra':' dnes'}</h2>`:'';
   app.innerHTML=`<header>${back('Zpět')}<h1 style="font-size:26px">${esc(S.to.name)}</h1><p>odkud: ${esc(S.from.name)}</p></header><main>
-  ${S.its.length?S.its.map(it).join(''):'<p class="info">Žádné spojení jsem nenašel. Zkus jiný čas nebo jinou zastávku poblíž.</p>'}
-  <button class="btn out" data-a="save">${isSaved()<0?'Uložit tuhle cestu':'Cesta je uložená'}</button></main>${foot}`;
+  ${S.its.length?card(S.its[0],0):'<p class="info">Žádné spojení jsem nenašel. Zkus jiný čas nebo jinou zastávku poblíž.</p>'}
+  <button class="btn out" data-a="save">${isSaved()<0?'Uložit tuhle cestu':'Cesta je uložená'}</button>
+  ${day}<div id="list">${S.its.slice(1).map((x,i)=>card(x,i+1)).join('')}</div>${S.its.length?`<div id="more">${moreHtml()}</div>`:''}</main>${foot}`;
   if(!keep) scrollTo(0,0);
+  watchEnd();
 }
 
 /* ---------- hlídání ---------- */
@@ -468,7 +526,8 @@ function why(it,broken){
 const headline=a=>a.w==='ride'?(a.same?`Zůstaň sedět, změna až dál: ${a.next.to.name}`:`Vystup: ${a.stop}`):`Jeď radši linkou ${a.next.line}`;
 
 function start(it,best){
-  W={it:structuredClone(it),from:S.from,to:S.to,when:S.when,city:S.city,gap:Math.max(0,it.end-best.end),planned:Date.now(),planEnd:it.end,seen:Date.now(),ok:true,alt:null};
+  const when=Math.max(S.when,it.start-5*60e3);
+  W={it:structuredClone(it),from:S.from,to:S.to,when,city:S.city,gap:Math.max(0,it.end-best.end),planned:Date.now(),planEnd:it.end,seen:Date.now(),ok:true,alt:null};
   store('watch',W);
   try{audio=audio||new (window.AudioContext||webkitAudioContext)();audio.resume()}catch{}
   if('Notification' in window&&Notification.permission==='default') try{Notification.requestPermission()}catch{}
@@ -536,8 +595,17 @@ const act={
   back(){if(S.view==='results')home();else{stop();S.its?results():home()}},
   go(b){const r=S.saved[+b.dataset.i];S.city=r.city;S.from=r.from;S.to=r.to;S.time='';search()},
   del(b){S.saved.splice(+b.dataset.i,1);store('saved',S.saved);home()},
-  save(){const i=isSaved();i<0?S.saved.unshift({city:S.city,from:S.from,to:S.to}):S.saved.splice(i,1);store('saved',S.saved);const y=scrollY;results();scrollTo(0,y)},
-  watch(b){start(S.its[+b.dataset.i],S.its[0])},
+  save(){const i=isSaved();i<0?S.saved.unshift({city:S.city,from:S.from,to:S.to}):S.saved.splice(i,1);store('saved',S.saved);const y=scrollY;results(true);scrollTo(0,y)},
+  watch(b){
+    const it=S.its[+b.dataset.i];           // srovnává se s nejrychlejším spojem, který jede ve stejnou dobu
+    start(it,S.its.filter(x=>x.start>=it.start-5*60e3).reduce((a,x)=>x.end<a.end?x:a,it));
+  },
+  more(){S.more=S.more==='err'?'':S.more;more()},
+  tomorrow(){S.day=midnight(S.day);const h=S.hold;S.hold=[];S.more='';add(h);paintMore();S.hold.length?0:watchEnd()},
+  open(b){
+    const i=+b.dataset.i;S.open.has(i)?S.open.delete(i):S.open.add(i);
+    $('#c'+i).outerHTML=card(S.its[i],i);$('#c'+i+' .sum').focus({preventScroll:true});
+  },
   take(){W.it=W.alt.it;W.alt=null;W.gap=0;W.rang='';W.planEnd=W.it.end;store('watch',W);watchView();scrollTo(0,0)},
   stay(){W.gap=Math.max(0,W.alt.save);W.alt=null;store('watch',W);watchView()},
   async missed(b){
